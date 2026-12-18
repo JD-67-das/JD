@@ -1,0 +1,212 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSubjectCode(code) {
+      return code in ['BP501T', 'BP502T', 'BP503T', 'BP504T', 'BP505T'];
+    }
+
+    function isValidUserStudyProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.dailyTargetMinutes is int && data.dailyTargetMinutes >= 15 && data.dailyTargetMinutes <= 480 &&
+             data.dailyTopicsGoal is int && data.dailyTopicsGoal >= 1 && data.dailyTopicsGoal <= 20 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 3650 &&
+             data.lastStudyDate is string && data.lastStudyDate.size() <= 20 &&
+             data.todayMinutesStudied is int && data.todayMinutesStudied >= 0 && data.todayMinutesStudied <= 1440 &&
+             data.todayTopicsCompleted is int && data.todayTopicsCompleted >= 0 && data.todayTopicsCompleted <= 200 &&
+             data.lastSubjectCode is string && data.lastSubjectCode.size() <= 20 &&
+             data.lastUnitNumber is int && data.lastUnitNumber >= 0 && data.lastUnitNumber <= 5 &&
+             data.lastTopicId is string && data.lastTopicId.size() <= 80;
+    }
+
+    function isValidTopicProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 80 &&
+             data.subjectCode is string && isValidSubjectCode(data.subjectCode) &&
+             data.unitNumber is int && data.unitNumber >= 1 && data.unitNumber <= 5 &&
+             data.completed is bool &&
+             data.bookmarked is bool &&
+             data.revisedCount is int && data.revisedCount >= 0 && data.revisedCount <= 999;
+    }
+
+    function isValidTestAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.testTitle is string && data.testTitle.size() >= 1 && data.testTitle.size() <= 120 &&
+             data.testType is string && data.testType in ['UNIT_TEST', 'MOCK_TEST'] &&
+             data.subjectCode is string && (isValidSubjectCode(data.subjectCode) || data.subjectCode == 'ALL') &&
+             data.unitNumber is int && data.unitNumber >= 0 && data.unitNumber <= 5 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+             data.score is int && data.score >= 0 && data.score <= data.totalQuestions &&
+             data.timeSpentSeconds is int && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 18000;
+    }
+
+    function isValidReminder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subjectCode is string && (isValidSubjectCode(data.subjectCode) || data.subjectCode == 'ALL') &&
+             data.scheduleTime is string && data.scheduleTime.size() >= 1 && data.scheduleTime.size() <= 30 &&
+             data.frequency is string && data.frequency in ['DAILY', 'EXAM_COUNTDOWN', 'WEEKEND'] &&
+             data.enabled is bool;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'dailyTargetMinutes', 'dailyTopicsGoal',
+                         'currentStreak', 'longestStreak', 'lastStudyDate',
+                         'todayMinutesStudied', 'todayTopicsCompleted',
+                         'lastSubjectCode', 'lastUnitNumber', 'lastTopicId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'dailyTargetMinutes', 'dailyTopicsGoal',
+                         'currentStreak', 'longestStreak', 'lastStudyDate',
+                         'todayMinutesStudied', 'todayTopicsCompleted',
+                         'lastSubjectCode', 'lastUnitNumber', 'lastTopicId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserStudyProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserStudyProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'dailyTargetMinutes', 'dailyTopicsGoal',
+                         'currentStreak', 'longestStreak', 'lastStudyDate',
+                         'todayMinutesStudied', 'todayTopicsCompleted',
+                         'lastSubjectCode', 'lastUnitNumber', 'lastTopicId',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId);
+
+      match /topicProgress/{topicId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(topicId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().topicId == topicId &&
+                         incoming().keys().hasAll([
+                           'userId', 'topicId', 'subjectCode', 'unitNumber',
+                           'completed', 'bookmarked', 'revisedCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'topicId', 'subjectCode', 'unitNumber',
+                           'completed', 'bookmarked', 'revisedCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTopicProgress(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(topicId) &&
+                         isValidTopicProgress(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().topicId == existing().topicId &&
+                         incoming().subjectCode == existing().subjectCode &&
+                         incoming().unitNumber == existing().unitNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completed', 'bookmarked', 'revisedCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId);
+      }
+
+      match /testAttempts/{attemptId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'testTitle', 'testType', 'subjectCode',
+                           'unitNumber', 'score', 'totalQuestions', 'timeSpentSeconds',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'testTitle', 'testType', 'subjectCode',
+                           'unitNumber', 'score', 'totalQuestions', 'timeSpentSeconds',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTestAttempt(incoming());
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'subjectCode', 'scheduleTime',
+                           'frequency', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'subjectCode', 'scheduleTime',
+                           'frequency', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidReminder(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidReminder(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'subjectCode', 'scheduleTime', 'frequency', 'enabled', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

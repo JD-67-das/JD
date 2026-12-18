@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserStudyProfile": {
+      "title": "UserStudyProfile",
+      "description": "Per-user B.Pharm Semester 5 study targets, streak tracking, and continue-learning state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "displayName": { "type": "string", "description": "Student display name" },
+        "dailyTargetMinutes": { "type": "integer", "description": "Daily study goal in minutes (15..480)" },
+        "dailyTopicsGoal": { "type": "integer", "description": "Daily topic completion goal (1..20)" },
+        "currentStreak": { "type": "integer", "description": "Active consecutive study days" },
+        "longestStreak": { "type": "integer", "description": "Best consecutive study streak" },
+        "lastStudyDate": { "type": "string", "description": "ISO date string YYYY-MM-DD of last study session" },
+        "todayMinutesStudied": { "type": "integer", "description": "Minutes logged today" },
+        "todayTopicsCompleted": { "type": "integer", "description": "Topics completed today" },
+        "lastSubjectCode": { "type": "string", "description": "Most recently studied subject code" },
+        "lastUnitNumber": { "type": "integer", "description": "Most recently studied unit (0..5)" },
+        "lastTopicId": { "type": "string", "description": "Most recently studied topic identifier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "dailyTargetMinutes",
+        "dailyTopicsGoal",
+        "currentStreak",
+        "longestStreak",
+        "lastStudyDate",
+        "todayMinutesStudied",
+        "todayTopicsCompleted",
+        "lastSubjectCode",
+        "lastUnitNumber",
+        "lastTopicId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TopicProgress": {
+      "title": "TopicProgress",
+      "description": "Completion, bookmark, and revision tracking for an individual syllabus topic.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topicId": { "type": "string" },
+        "subjectCode": { "type": "string", "enum": ["BP501T", "BP502T", "BP503T", "BP504T", "BP505T"] },
+        "unitNumber": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "bookmarked": { "type": "boolean" },
+        "revisedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "topicId",
+        "subjectCode",
+        "unitNumber",
+        "completed",
+        "bookmarked",
+        "revisedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Saved unit test or full mock test attempt score.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "testTitle": { "type": "string" },
+        "testType": { "type": "string", "enum": ["UNIT_TEST", "MOCK_TEST"] },
+        "subjectCode": { "type": "string", "enum": ["BP501T", "BP502T", "BP503T", "BP504T", "BP505T", "ALL"] },
+        "unitNumber": { "type": "integer" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "timeSpentSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "testTitle",
+        "testType",
+        "subjectCode",
+        "unitNumber",
+        "score",
+        "totalQuestions",
+        "timeSpentSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevisionReminder": {
+      "title": "RevisionReminder",
+      "description": "Scheduled study and revision reminder for a subject or exam sprint.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subjectCode": { "type": "string", "enum": ["BP501T", "BP502T", "BP503T", "BP504T", "BP505T", "ALL"] },
+        "scheduleTime": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["DAILY", "EXAM_COUNTDOWN", "WEEKEND"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "subjectCode",
+        "scheduleTime",
+        "frequency",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudyProfile" },
+      "description": "Student profile, daily targets, streaks, and last studied topic."
+    },
+    "/users/{userId}/topicProgress/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicProgress" },
+      "description": "Per-topic completion and bookmark state."
+    },
+    "/users/{userId}/testAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttempt" },
+      "description": "Recorded unit test and mock test results."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/RevisionReminder" },
+      "description": "Student revision reminders."
+    }
+  }
+}

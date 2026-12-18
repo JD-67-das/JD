@@ -1,0 +1,6 @@
+{
+  "name": "Pharma PW",
+  "description": "B.Pharm 5th Semester RGUHS (Old PCI Syllabus) study platform with exam-priority topics, unit-wise notes, PYQs, and mock tests.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
